@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090c14" />
+  <title>THE GREAT — የመኪና ቅድድም</title>
+  <style>
+    :root {
+      --bg: #090c14;
+      --panel: #121826;
+      --gold: #ffd15c;
+      --gold-dark: #b87b00;
+      --accent: #ff4d4d;
+      --ok: #2ee59d;
+      --text: #f3f6ff;
+      --muted: #9aa7c2;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Noto Sans Ethiopic", sans-serif;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* THE GREAT Ad / Intro Splash */
+    #introScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 35%, #231b08 0%, #0b0f1b 65%, #05070d 100%);
+      transition: opacity 0.45s ease;
+    }
+    #introScreen.hidden { opacity: 0; pointer-events: none; }
+
+    .ad-badge {
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--gold);
+      background: rgba(255, 209, 92, 0.12);
+      border: 1px solid rgba(255, 209, 92, 0.4);
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+
+    .great-title {
+      font-size: clamp(40px, 10vw, 84px);
+      font-weight: 900;
+      letter-spacing: 4px;
+      margin: 0;
+      background: linear-gradient(180deg, #fff3c4 0%, #ffd15c 48%, #b87b00 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 10px 30px rgba(255, 209, 92, 0.25);
+    }
+
+    .ad-tagline {
+      margin: 0;
+      font-size: clamp(16px, 3.6vw, 24px);
+      color: #e8eefc;
+      text-align: center;
+    }
+
+    .progress-wrap {
+      width: min(360px, 82vw);
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ff7a1a, #ffd15c);
+      transition: width 0.1s linear;
+    }
+
+    /* Menu & Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(5, 8, 15, 0.84);
+      backdrop-filter: blur(6px);
+    }
+    .overlay.hidden { display: none; }
+
+    .card {
+      width: min(520px, 95vw);
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+    .card h2 { margin: 0 0 8px; font-size: 26px; }
+    .card p { margin: 0 0 18px; color: var(--muted); }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #090c14;
+      background: var(--gold);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    button:active { transform: scale(0.97); }
+    button.secondary {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text);
+    }
+    button.danger {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      gap: 8px;
+    }
+    .hud-pill {
+      background: rgba(12, 17, 29, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      pointer-events: auto;
+    }
+
+    /* Touch Controls */
+    #touchControls {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 14px;
+      z-index: 12;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 16px;
+      pointer-events: none;
+    }
+    .steer-group { display: flex; gap: 12px; pointer-events: auto; }
+    .touch-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      font-size: 24px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      pointer-events: auto;
+    }
+    .nitro-btn {
+      width: 84px;
+      height: 68px;
+      border-radius: 18px;
+      font-size: 14px;
+      background: linear-gradient(135deg, #ff7a1a, #ffd15c);
+      color: #090c14;
+      pointer-events: auto;
+    }
+
+    .stats-box {
+      display: grid;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      padding: 12px;
+      margin: 14px 0;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    .flash {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle, rgba(255, 220, 140, 0.9), rgba(255, 55, 20, 0.55));
+      transition: opacity 0.22s ease-out;
+    }
+  </style>
+</head>
+<body>
+  <div id="flash" class="flash"></div>
+
+  <!-- THE GREAT Ad Splash -->
+  <section id="introScreen">
+    <div class="ad-badge">የጌም ማስታወቂያ • AD</div>
+    <h1 class="great-title">THE GREAT</h1>
+    <p class="ad-tagline">ምርጥ የመኪና ቅድድም ጌም! ሲጋጭ ይፈርሳል — ያሸነፈ ይቀጥላል!</p>
+    <div class="progress-wrap"><div id="introBar" class="progress-bar"></div></div>
+    <div class="btn-row" style="width: min(320px, 80vw);">
+      <button id="skipIntroBtn">ጀምር / SKIP</button>
+    </div>
+  </section>
+
+  <!-- Top HUD -->
+  <div id="hud">
+    <div id="hudStats" class="hud-pill">ርቀት: 0m | ዙር: 1/3 | ጊዜ: 0.0s</div>
+    <div style="display:flex; gap:8px;">
+      <button id="muteBtn" class="hud-pill secondary" style="padding:7px 12px;">🔊</button>
+      <button id="menuBtn" class="hud-pill secondary" style="padding:7px 12px;">ሜኑ</button>
+    </div>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Touch Controls -->
+  <div id="touchControls">
+    <div class="steer-group">
+      <button id="leftBtn" class="touch-btn">◀</button>
+      <button id="rightBtn" class="touch-btn">▶</button>
+    </div>
+    <button id="nitroBtn" class="nitro-btn">NITRO</button>
+  </div>
+
+  <!-- Main Menu -->
+  <div id="menuOverlay" class="overlay hidden">
+    <div class="card">
+      <h2>THE GREAT — የመኪና ቅድድም</h2>
+      <p>አንድ መኪና ቢጋጭ ተጫዋቹ ወዲያው ይሸነፋል። ሁነታ ምረጥ፡</p>
+      <div class="btn-row">
+        <button id="soloBtn">1 ተጫዋች (vs AI)</button>
+        <button id="splitBtn" class="secondary">2 ተጫዋች (Split)</button>
+      </div>
+      <p style="margin-top:14px; font-size:13px;">
+        ቁጥጥር: ← → ወይም A/D (ተጫዋች 1) • J/L (ተጫዋች 2) • Space/Shift (Nitro)
+      </p>
+    </div>
+  </div>
+
+  <!-- Crash / Defeat Overlay -->
+  <div id="crashOverlay" class="overlay hidden">
+    <div class="card">
+      <h2 id="crashTitle" style="color: var(--accent);">ተሸንፈዋል! (GAME OVER)</h2>
+      <p id="crashSub">መኪናው ስለተጋጨ ተሸንፈዋል!</p>
+      <div id="crashStats" class="stats-box"></div>
+      <div class="btn-row">
+        <button id="retryBtn">እንደገና ሞክር</button>
+        <button id="backMenuBtn" class="secondary">ዋና ሜኑ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Win Overlay -->
+  <div id="resultsOverlay" class="overlay hidden">
+    <div class="card">
+      <h2 style="color: var(--ok);">አሸንፈዋል! 🏆</h2>
+      <p id="winSub">ቅድድሙን በድል አጠናቀዋል።</p>
+      <div id="winStats" class="stats-box"></div>
+      <div class="btn-row">
+        <button id="playAgainBtn">ድጋሚ ተጫወት</button>
+        <button id="winMenuBtn" class="secondary">ዋና ሜኑ</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const TOTAL_LAPS = 3;
+    const LAP_LENGTH = 1600;
+    const FINISH_DISTANCE = TOTAL_LAPS * LAP_LENGTH;
+    const ROAD_HALF_WIDTH = 175;
+
+    let width = 0, height = 0, dpr = 1;
+    let gameMode = 'solo';
+    let state = 'intro'; // intro | menu | playing | crashed | won
+    let raceTime = 0;
+    let shakeTime = 0;
+    let slowMoTimer = 0;
+    let muted = false;
+
+    const input = { left1: false, right1: false, left2: false, right2: false, nitro: false };
+    let cars = [];
+    let obstacles = [];
+    let particles = [];
+    let debrisPieces = [];
+    let skidMarks = [];
+    let lastTime = performance.now();
+    let introElapsed = 0;
+
+    // Web Audio API synth
+    let audioCtx = null;
+    function playCrashSound() {
+      if (muted) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioCtx.currentTime;
+        const len = Math.floor(audioCtx.sampleRate * 0.45);
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.8);
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(950, now);
+        filter.frequency.exponentialRampToValueAtTime(110, now + 0.45);
+        src.connect(filter);
+        filter.connect(audioCtx.destination);
+        src.start(now);
+      } catch (_) {}
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function createCar(opts) {
+      return {
+        name: opts.name,
+        isPlayer: !!opts.isPlayer,
+        color: opts.color,
+        x: opts.x || 0,
+        dist: 0,
+        speed: 0,
+        baseSpeed: opts.baseSpeed || 430,
+        nitro: 100,
+        isNitro: false,
+        tilt: 0,
+        destroyed: false
+      };
+    }
+
+    function resetRace(mode) {
+      gameMode = mode;
+      raceTime = 0;
+      shakeTime = 0;
+      slowMoTimer = 0;
+      particles = [];
+      debrisPieces = [];
+      skidMarks = [];
+      obstacles = [];
+
+      if (mode === 'split') {
+        cars = [
+          createCar({ name: 'ተጫዋች 1', isPlayer: true, color: '#38bdf8', x: -70, baseSpeed: 440 }),
+          createCar({ name: 'ተጫዋች 2', isPlayer: true, color: '#f97316', x: 70, baseSpeed: 440 }),
+          createCar({ name: 'AI መኪና', isPlayer: false, color: '#a855f7', x: 0, baseSpeed: 390 })
+        ];
+      } else {
+        cars = [
+          createCar({ name: 'ተጫዋች 1', isPlayer: true, color: '#38bdf8', x: -45, baseSpeed: 450 }),
+          createCar({ name: 'AI 1', isPlayer: false, color: '#f43f5e', x: 55, baseSpeed: 410 }),
+          createCar({ name: 'AI 2', isPlayer: false, color: '#22c55e', x: -110, baseSpeed: 380 })
+        ];
+      }
+
+      for (let d = 520; d < FINISH_DISTANCE - 200; d += 340) {
+        const lanes = [-115, -40, 40, 115];
+        obstacles.push({
+          x: lanes[Math.floor(Math.random() * lanes.length)],
+          dist: d + (Math.random() * 90 - 45),
+          w: 44,
+          h: 34,
+          color: Math.random() > 0.5 ? '#ef4444' : '#f59e0b'
+        });
+      }
+
+      document.getElementById('menuOverlay').classList.add('hidden');
+      document.getElementById('crashOverlay').classList.add('hidden');
+      document.getElementById('resultsOverlay').classList.add('hidden');
+      state = 'playing';
+    }
+
+    function triggerCrash(car) {
+      if (car.destroyed) return;
+      car.destroyed = true;
+      shakeTime = 0.65;
+      slowMoTimer = 0.35;
+      playCrashSound();
+
+      const flash = document.getElementById('flash');
+      flash.style.opacity = '0.9';
+      setTimeout(() => { flash.style.opacity = '0'; }, 90);
+
+      const parts = ['#ffd15c', '#ff4d4d', car.color, '#cbd5e1', '#1e293b'];
+      for (let i = 0; i < 26; i++) {
+        debrisPieces.push({
+          x: car.x + (Math.random() * 24 - 12),
+          dist: car.dist + (Math.random() * 24 - 12),
+          vx: (Math.random() - 0.5) * 320,
+          vd: (Math.random() - 0.3) * 260,
+          w: 8 + Math.random() * 14,
+          h: 6 + Math.random() * 10,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 14,
+          life: 1.1 + Math.random() * 0.7,
+          color: parts[i % parts.length]
+        });
+      }
+
+      for (let i = 0; i < 40; i++) {
+        particles.push({
+          x: car.x,
+          dist: car.dist,
+          vx: (Math.random() - 0.5) * 240,
+          vd: (Math.random() - 0.5) * 240,
+          life: 0.4 + Math.random() * 0.5,
+          color: i % 2 === 0 ? '#ff9f1c' : '#ff3b30'
+        });
+      }
+
+      const players = cars.filter(c => c.isPlayer);
+      const crashedPlayers = players.filter(c => c.destroyed);
+
+      if (gameMode === 'split' && players.length === 2 && crashedPlayers.length === 1) {
+        const loser = crashedPlayers[0];
+        const winner = players.find(c => !c.destroyed);
+        showCrashOverlay({
+          title: `${loser.name} ተሸንፏል!`,
+          sub: `${loser.name} ስለተጋጨ ተሸንፏል — ${winner.name} አሸንፏል!`,
+          rows: [
+            `🏆 አሸናፊ: ${winner.name}`,
+            `❌ የተሸነፈ: ${loser.name}`,
+            `⏱️ ጊዜ: ${raceTime.toFixed(1)} ሰ`
+          ]
+        });
+        state = 'crashed';
+      } else if (crashedPlayers.length === players.length) {
+        const pct = Math.min(100, Math.round((car.dist / FINISH_DISTANCE) * 100));
+        const lap = Math.min(TOTAL_LAPS, Math.floor(car.dist / LAP_LENGTH) + 1);
+        showCrashOverlay({
+          title: 'ተሸንፈዋል! (GAME OVER)',
+          sub: 'መኪናው ስለተጋጨ ተሸንፈዋል!',
+          rows: [
+            `📏 የተጓዙት ርቀት: ${Math.round(car.dist)} ሜ (${pct}%)`,
+            `🔁 ዙር: ${lap}/${TOTAL_LAPS}`,
+            `⏱️ ጊዜ: ${raceTime.toFixed(1)} ሰ`
+          ]
+        });
+        state = 'crashed';
+      }
+    }
+
+    function showCrashOverlay({ title, sub, rows }) {
+      document.getElementById('crashTitle').textContent = title;
+      document.getElementById('crashSub').textContent = sub;
+      document.getElementById('crashStats').innerHTML = rows.map(r => `<div>${r}</div>`).join('');
+      document.getElementById('crashOverlay').classList.remove('hidden');
+    }
+
+    function updateIntro(dt) {
+      introElapsed += dt;
+      const pct = Math.min(100, (introElapsed / 3.2) * 100);
+      document.getElementById('introBar').style.width = `${pct}%`;
+      if (introElapsed >= 3.2) finishIntro();
+    }
+
+    function finishIntro() {
+      if (state !== 'intro') return;
+      document.getElementById('introScreen').classList.add('hidden');
+      document.getElementById('menuOverlay').classList.remove('hidden');
+      state = 'menu';
+    }
+
+    function update(dt) {
+      if (state !== 'playing') return;
+      const effectiveDt = slowMoTimer > 0 ? dt * 0.35 : dt;
+      if (slowMoTimer > 0) slowMoTimer = Math.max(0, slowMoTimer - dt);
+      if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+      raceTime += effectiveDt;
+
+      cars.forEach((c, idx) => {
+        if (c.destroyed) return;
+
+        let steer = 0;
+        if (c.isPlayer) {
+          if (idx === 0) {
+            if (input.left1) steer -= 1;
+            if (input.right1) steer += 1;
+          } else {
+            if (input.left2) steer -= 1;
+            if (input.right2) steer += 1;
+          }
+          c.isNitro = input.nitro && c.nitro > 1;
+          if (c.isNitro) c.nitro = Math.max(0, c.nitro - 38 * effectiveDt);
+          else c.nitro = Math.min(100, c.nitro + 12 * effectiveDt);
+        } else {
+          // Simple AI lane avoidance
+          const near = obstacles.find(o => Math.abs(o.dist - c.dist) < 110 && Math.abs(o.x - c.x) < 42);
+          if (near) steer = c.x > 0 ? -1 : 1;
+          c.isNitro = false;
+        }
+
+        const targetSpeed = c.baseSpeed * (c.isNitro ? 1.38 : 1);
+        c.speed += (targetSpeed - c.speed) * Math.min(1, effectiveDt * 4);
+        c.x += steer * 240 * effectiveDt;
+        c.tilt = steer * 0.16;
+        c.dist += c.speed * effectiveDt;
+
+        if (Math.abs(c.x) > ROAD_HALF_WIDTH - 14) {
+          triggerCrash(c);
+          return;
+        }
+
+        for (const obs of obstacles) {
+          if (Math.abs(obs.dist - c.dist) < 34 && Math.abs(obs.x - c.x) < 36) {
+            triggerCrash(c);
+            return;
+          }
+        }
+
+        if (c.isPlayer && c.dist >= FINISH_DISTANCE) {
+          state = 'won';
+          document.getElementById('winSub').textContent = `${c.name} ቅድድሙን በድል አጠናቋል!`;
+          document.getElementById('winStats').innerHTML = `
+            <div>🏆 አሸናፊ: ${c.name}</div>
+            <div>⏱️ ጠቅላላ ጊዜ: ${raceTime.toFixed(2)} ሰ</div>
+          `;
+          document.getElementById('resultsOverlay').classList.remove('hidden');
+        }
+      });
+
+      for (let i = debrisPieces.length - 1; i >= 0; i--) {
+        const d = debrisPieces[i];
+        d.x += d.vx * effectiveDt;
+        d.dist += d.vd * effectiveDt;
+        d.vx *= 0.96;
+        d.vd *= 0.96;
+        d.rot += d.vrot * effectiveDt;
+        d.life -= effectiveDt;
+        if (d.life <= 0) debrisPieces.splice(i, 1);
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * effectiveDt;
+        p.dist += p.vd * effectiveDt;
+        p.life -= effectiveDt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      const lead = cars.find(c => c.isPlayer && !c.destroyed) || cars[0];
+      if (lead) {
+        const lap = Math.min(TOTAL_LAPS, Math.floor(lead.dist / LAP_LENGTH) + 1);
+        document.getElementById('hudStats').textContent =
+          `ርቀት: ${Math.round(lead.dist)}m | ዙር: ${lap}/${TOTAL_LAPS} | ጊዜ: ${raceTime.toFixed(1)}s`;
+      }
+    }
+
+    function render() {
+      ctx.save();
+      if (shakeTime > 0) {
+        const mag = shakeTime * 22;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(0, 0, width, height);
+
+      const cam = cars.find(c => c.isPlayer && !c.destroyed) || cars[0] || { x: 0, dist: 0 };
+      const roadCenterX = width * 0.5;
+      const carScreenY = height * 0.72;
+
+      // Road surface
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(roadCenterX - ROAD_HALF_WIDTH, 0, ROAD_HALF_WIDTH * 2, height);
+
+      // Edge curbs
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(roadCenterX - ROAD_HALF_WIDTH - 10, 0, 10, height);
+      ctx.fillRect(roadCenterX + ROAD_HALF_WIDTH, 0, 10, height);
+
+      // Lane dashes
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([34, 34]);
+      ctx.lineDashOffset = -(cam.dist % 68);
+      for (const lx of [-85, 0, 85]) {
+        ctx.beginPath();
+        ctx.moveTo(roadCenterX + lx, 0);
+        ctx.lineTo(roadCenterX + lx, height);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // Obstacles
+      for (const obs of obstacles) {
+        const sy = carScreenY - (obs.dist - cam.dist);
+        if (sy < -80 || sy > height + 80) continue;
+        ctx.fillStyle = obs.color;
+        ctx.fillRect(roadCenterX + obs.x - obs.w / 2, sy - obs.h / 2, obs.w, obs.h);
+      }
+
+      // Cars
+      for (const c of cars) {
+        if (c.destroyed) continue;
+        const sy = carScreenY - (c.dist - cam.dist);
+        if (sy < -100 || sy > height + 100) continue;
+        ctx.save();
+        ctx.translate(roadCenterX + c.x, sy);
+        ctx.rotate(c.tilt);
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-18, -32, 36, 64);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-13, -18, 26, 20);
+        if (c.isNitro) {
+          ctx.fillStyle = '#ffd15c';
+          ctx.beginPath();
+          ctx.moveTo(-8, 32);
+          ctx.lineTo(0, 56);
+          ctx.lineTo(8, 32);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Debris & sparks
+      for (const d of debrisPieces) {
+        const sy = carScreenY - (d.dist - cam.dist);
+        ctx.save();
+        ctx.translate(roadCenterX + d.x, sy);
+        ctx.rotate(d.rot);
+        ctx.globalAlpha = Math.max(0, Math.min(1, d.life));
+        ctx.fillStyle = d.color;
+        ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h);
+        ctx.restore();
+      }
+
+      for (const p of particles) {
+        const sy = carScreenY - (p.dist - cam.dist);
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2));
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(roadCenterX + p.x, sy, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      if (state === 'intro') updateIntro(dt);
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    // Controls
+    window.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left1 = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right1 = true;
+      if (e.key === 'j' || e.key === 'J') input.left2 = true;
+      if (e.key === 'l' || e.key === 'L') input.right2 = true;
+      if (e.key === ' ' || e.key === 'Shift') input.nitro = true;
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left1 = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right1 = false;
+      if (e.key === 'j' || e.key === 'J') input.left2 = false;
+      if (e.key === 'l' || e.key === 'L') input.right2 = false;
+      if (e.key === ' ' || e.key === 'Shift') input.nitro = false;
+    });
+
+    const bindTouch = (id, prop) => {
+      const el = document.getElementById(id);
+      el.addEventListener('pointerdown', e => { e.preventDefault(); input[prop] = true; });
+      el.addEventListener('pointerup', () => { input[prop] = false; });
+      el.addEventListener('pointercancel', () => { input[prop] = false; });
+      el.addEventListener('pointerleave', () => { input[prop] = false; });
+    };
+    bindTouch('leftBtn', 'left1');
+    bindTouch('rightBtn', 'right1');
+    bindTouch('nitroBtn', 'nitro');
+
+    document.getElementById('skipIntroBtn').addEventListener('click', finishIntro);
+    document.getElementById('soloBtn').addEventListener('click', () => resetRace('solo'));
+    document.getElementById('splitBtn').addEventListener('click', () => resetRace('split'));
+    document.getElementById('retryBtn').addEventListener('click', () => resetRace(gameMode));
+    document.getElementById('playAgainBtn').addEventListener('click', () => resetRace(gameMode));
+    document.getElementById('menuBtn').addEventListener('click', () => {
+      state = 'menu';
+      document.getElementById('menuOverlay').classList.remove('hidden');
+    });
+    document.getElementById('backMenuBtn').addEventListener('click', () => {
+      state = 'menu';
+      document.getElementById('crashOverlay').classList.add('hidden');
+      document.getElementById('menuOverlay').classList.remove('hidden');
+    });
+    document.getElementById('winMenuBtn').addEventListener('click', () => {
+      state = 'menu';
+      document.getElementById('resultsOverlay').classList.add('hidden');
+      document.getElementById('menuOverlay').classList.remove('hidden');
+    });
+    document.getElementById('muteBtn').addEventListener('click', e => {
+      muted = !muted;
+      e.currentTarget.textContent = muted ? '🔇' : '🔊';
+    });
+  </script>
+</body>
+</html>
